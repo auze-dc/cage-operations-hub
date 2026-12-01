@@ -953,6 +953,23 @@ body.auth-pending:not(.session-checking) .session-loader { display: none; }
 
   <dialog id="learner-dialog" class="app-dialog"><form method="dialog" id="learner-form"><div class="dialog-heading"><div><p class="section-kicker">Student record</p><h2>Enrol learner</h2></div><button class="icon-button dialog-close" value="cancel" aria-label="Close">×</button></div><div class="form-grid"><label class="field field-wide"><span>Full name *</span><input name="fullName" required></label><label class="field"><span>Email</span><input name="email" type="email"></label><label class="field"><span>Phone *</span><input name="phone" required></label><label class="field"><span>Date of birth</span><input name="dob" type="date"></label><label class="field"><span>Cohort *</span><select name="cohortId" id="learner-cohort-input" required></select></label><label class="field"><span>Fee status *</span><select name="feeStatus"><option>Not invoiced</option><option>Invoiced</option><option>Part-paid</option><option>Paid</option><option>Sponsored</option></select></label><label class="field field-wide"><span>Organisation or sponsor</span><input name="sponsor"></label><label class="field training-conditional" id="rpl-fields"><span>Existing RPL number / expiry</span><input name="rplNumber"></label><label class="field training-conditional" id="guardian-fields"><span>Parent or guardian</span><input name="guardian"></label><label class="check-field field-wide"><input name="documentsComplete" type="checkbox"><span><strong>Required documents received</strong><small>ID/medical for RPL, existing licence for refresher, or guardian consent for minors.</small></span></label></div><p class="form-error" id="learner-form-error"></p><div class="dialog-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" value="default">Enrol learner</button></div></form></dialog>
 
+  <dialog id="rejection-email-dialog" class="app-dialog" aria-labelledby="rejection-email-title">
+    <div class="dialog-heading">
+      <div><p class="section-kicker">Recruitment</p><h2 id="rejection-email-title">Rejection email</h2></div>
+    </div>
+    <div data-rejection-preview hidden>
+      <p><strong>To:</strong> <span data-rejection-recipient></span></p>
+      <p><strong>From:</strong> <span data-rejection-sender></span></p>
+      <p><strong>Subject:</strong> <span data-rejection-subject></span></p>
+      <label class="field"><span>Message</span><textarea rows="9" readonly data-rejection-message></textarea></label>
+    </div>
+    <p data-rejection-status role="status" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-button" data-rejection-close autofocus>Close</button>
+      <button type="button" class="primary-button" data-rejection-send hidden disabled>Send rejection email</button>
+    </div>
+  </dialog>
+
   <dialog id="interview-dialog" class="app-dialog">
     <form method="dialog" id="interview-form">
       <div class="dialog-heading"><div><p class="section-kicker">Recruitment</p><h2>Schedule interview</h2></div><button class="icon-button dialog-close" value="cancel" aria-label="Close">×</button></div>
@@ -990,14 +1007,14 @@ body.auth-pending:not(.session-checking) .session-loader { display: none; }
   <script src="./draft-privacy.js?v=enterprise-20261029" defer></script>
   <link rel="stylesheet" href="./security.css?v=mfa-20261029">
   <script src="./security.js?v=mfa-20261029" defer></script>
-  <script src="./production.js?v=20261127-payroll-email-status" defer></script>
+  <script src="./production.js?v=20261201-rejection-email" defer></script>
   <script src="./message-links.js?v=20261110" defer></script>
   <script src="./currency.js?v=20261125" defer></script>
   <script src="./app.js?v=currency-20261125" defer></script>
   <script src="./payroll.js?v=20261127-email-status" defer></script>
   <script src="./job-advert.js?v=20261029" defer></script>
 <script src="./interview-panel.js?v=rsvp-20261110" defer></script>
-<script src="./hr.js?v=rsvp-20261110" defer></script>
+<script src="./hr.js?v=20261201-rejection-email" defer></script>
 <script src="./vacancy-editor.js?v=20261029" defer></script>
 <script src="./recruitment-reviews.js?v=20261104" defer></script>
 <link rel="stylesheet" href="./recruitment-reviews.css?v=20261104">

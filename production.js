@@ -765,6 +765,19 @@
     return { jobs: jobs.data || [], applications: applications.data || [], interviews: interviews.data || [], employeeProfile: employeeProfile.data || null, documents: documents.data || [] };
   }
 
+  async function recruitmentRejectionEmail(applicationId, action, revision) {
+    if (!client || profile?.role !== "admin") throw new Error("Administrator access is required.");
+    const { data, error } = await client.functions.invoke("send-rejection-email", {
+      body: { applicationId, action, revision }
+    });
+    if (error) {
+      const response = await error.context?.json?.().catch(() => null);
+      throw new Error(response?.error || "Could not confirm the email action. Reopen the preview to check its status.");
+    }
+    if (!data?.ok) throw new Error(data?.error || "Could not check the rejection email.");
+    return data;
+  }
+
   async function createJob(payload) {
     if (!profile || !["admin", "manager", "hr"].includes(profile.role)) throw new Error("Recruitment access is required.");
     const record = {
@@ -1230,6 +1243,7 @@
     applicationReviewRead: async (id,before=null) => { const r=await client.rpc('application_review_read',{p_application:id,p_before:before}).abortSignal(AbortSignal.timeout(20000)); if(r.error)throw r.error; return r.data; },
     applicationReviewWrite: async payload => { const r=await client.rpc('application_review_write',payload).abortSignal(AbortSignal.timeout(25000)); if(r.error)throw r.error; return r.data; },
     loadHR,
+    recruitmentRejectionEmail,
     createJob,
     updateApplicationStage,
     scheduleInterview,

@@ -56,3 +56,7 @@ verify_jwt = false
 # An isolated payroll cron secret is validated in the handler. Never callable by a staff UI session.
 [functions.payroll-email-dispatch]
 verify_jwt = false
+
+# Handler verifies the signed user session, staff MFA, and administrator role.
+[functions.send-rejection-email]
+verify_jwt = false
