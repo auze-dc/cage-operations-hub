@@ -6,6 +6,7 @@
   let hrData = { jobs: [], applications: [], interviews: [], employeeProfile: null, documents: [] };
   let adminData = [];
   let loading = false;
+  const rejectionSent = new Set();
   const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
   const profile = () => window.CAGE_BACKEND?.currentProfile?.();
   const canHR = () => ["admin", "manager", "hr"].includes(profile()?.role);
@@ -79,7 +80,7 @@
     ];
     target.innerHTML = columns.map(([title, stages]) => `<section class="candidate-column" data-candidate-stages="${stages.join("|")}" aria-label="${esc(title)}"><h4>${title} · ${candidates.filter(item => stages.includes(item.stage)).length}</h4>${candidates.filter(item => stages.includes(item.stage)).map(item => {
       const job = hrData.jobs.find(job => job.id === item.job_opening_id);
-      return `<article class="candidate-card" data-candidate-id="${esc(item.id)}"><button type="button" class="candidate-drag-handle" data-move-candidate="${esc(item.id)}" aria-label="Move ${esc(item.full_name)} to another recruitment section" title="Drag to another section, or click to choose a stage">⠿ Move</button><strong>${esc(item.full_name)}</strong><small><span class="candidate-vacancy-label">${esc(job?.title || "Vacancy details unavailable")}</span><br>${esc(item.email)} · ${esc(item.phone)}</small><p class="candidate-salary">${item.salary_expectation != null ? `${esc(item.salary_currency)} ${Number(item.salary_expectation).toLocaleString()} / ${esc(item.salary_period)} gross` : "Salary expectation not supplied (earlier application)"}</p>${(item.screening_answers || []).map(answer => `<details><summary>${esc(answer.question)}</summary><p>${esc(answer.answer)}</p></details>`).join("")}<div class="hr-row-actions"><button data-candidate-cv="${esc(item.cv_storage_path)}">CV</button>${!["Hired", "Rejected", "Withdrawn"].includes(item.stage) ? `<button data-interview-candidate="${item.id}">Interview</button><button class="candidate-not-shortlisted" data-not-shortlisted="${esc(item.id)}">Not shortlisted</button>` : ""}</div>${candidateInterview(item.id)}<div class="candidate-review-line"><span class="status-pill">${esc(stageLabel(item.stage))}</span><span>${item.assigned_reviewer ? item.assigned_reviewer === profile()?.id ? "Assigned to you" : "Reviewer assigned" : "Unassigned"}</span></div><button class="secondary-button candidate-review-button" data-review-candidate="${esc(item.id)}">Review applicant</button></article>`;
+      return `<article class="candidate-card" data-candidate-id="${esc(item.id)}"><button type="button" class="candidate-drag-handle" data-move-candidate="${esc(item.id)}" aria-label="Move ${esc(item.full_name)} to another recruitment section" title="Drag to another section, or click to choose a stage">⠿ Move</button><strong>${esc(item.full_name)}</strong><small><span class="candidate-vacancy-label">${esc(job?.title || "Vacancy details unavailable")}</span><br>${esc(item.email)} · ${esc(item.phone)}</small><p class="candidate-salary">${item.salary_expectation != null ? `${esc(item.salary_currency)} ${Number(item.salary_expectation).toLocaleString()} / ${esc(item.salary_period)} gross` : "Salary expectation not supplied (earlier application)"}</p>${(item.screening_answers || []).map(answer => `<details><summary>${esc(answer.question)}</summary><p>${esc(answer.answer)}</p></details>`).join("")}<div class="hr-row-actions"><button data-candidate-cv="${esc(item.cv_storage_path)}">CV</button>${!["Hired", "Rejected", "Withdrawn"].includes(item.stage) ? `<button data-interview-candidate="${item.id}">Interview</button><button class="candidate-not-shortlisted" data-not-shortlisted="${esc(item.id)}">Not shortlisted</button>` : ""}</div>${isAdmin() && item.stage === "Rejected" ? `<div class="hr-row-actions"><button type="button" class="secondary-button" data-preview-rejection="${esc(item.id)}" aria-label="Rejection email for ${esc(item.full_name)}">${rejectionSent.has(item.id) ? "Rejection email sent" : "Rejection email"}</button></div>` : ""}${candidateInterview(item.id)}<div class="candidate-review-line"><span class="status-pill">${esc(stageLabel(item.stage))}</span><span>${item.assigned_reviewer ? item.assigned_reviewer === profile()?.id ? "Assigned to you" : "Reviewer assigned" : "Unassigned"}</span></div><button class="secondary-button candidate-review-button" data-review-candidate="${esc(item.id)}">Review applicant</button></article>`;
     }).join("")}</section>`).join("");
   }
 
@@ -175,6 +176,80 @@
   document.getElementById("candidate-vacancy-filter").addEventListener("change", renderCandidates);
   document.getElementById("candidate-assigned-to-me").addEventListener("change", renderCandidates);
 
+  const rejectionDialog = document.getElementById("rejection-email-dialog");
+  const rejectPart = name => rejectionDialog.querySelector(`[data-rejection-${name}]`);
+  const rejectSend = rejectPart("send"), rejectClose = rejectPart("close");
+  let rejectionPreview = null, rejectionRequest = 0, rejectionSending = false;
+
+  async function openRejectionEmail(id) {
+    if (!isAdmin() || rejectionSending || rejectionDialog.open || !hrData.applications.some(app => app.id === id && app.stage === "Rejected")) return;
+    const request = ++rejectionRequest;
+    const actor = profile()?.id;
+    rejectionPreview = null;
+    rejectPart("preview").hidden = true;
+    rejectSend.hidden = rejectSend.disabled = true;
+    rejectPart("status").textContent = "Loading email preview…";
+    rejectionDialog.showModal();
+    try {
+      const preview = await window.CAGE_BACKEND.recruitmentRejectionEmail(id, "preview");
+      if (request !== rejectionRequest || !rejectionDialog.open || !isAdmin() || actor !== profile()?.id) return;
+      rejectPart("recipient").textContent = `${preview.name} <${preview.recipient}>`;
+      rejectPart("sender").textContent = preview.from;
+      rejectPart("subject").textContent = preview.subject;
+      rejectPart("message").value = preview.text;
+      rejectPart("preview").hidden = false;
+      rejectPart("status").textContent = ({
+        unsent: "Review the recipient and message before sending.",
+        failed: "The provider rejected the previous attempt. You can try again once the cause is fixed.",
+        pending: "A send is in progress or was interrupted. If this persists, verify the provider log before trying again.",
+        uncertain: "Delivery could not be confirmed. Do not resend; verify the provider log.",
+        sent: "This application has already been emailed. A second email will not be sent."
+      })[preview.status] || "The email status could not be verified.";
+      if (preview.status === "sent") rejectionSent.add(id);
+      if (["unsent", "failed"].includes(preview.status)) {
+        rejectionPreview = { id, actor, revision: preview.revision };
+        rejectSend.hidden = rejectSend.disabled = false;
+      }
+    } catch (e) {
+      if (request === rejectionRequest && rejectionDialog.open) rejectPart("status").textContent = e.message || "Could not load the email preview.";
+    }
+  }
+
+  rejectClose.addEventListener("click", () => rejectionDialog.close());
+  rejectionDialog.addEventListener("cancel", event => { if (rejectionSending) event.preventDefault(); });
+  rejectionDialog.addEventListener("close", () => {
+    rejectionRequest++;
+    rejectionPreview = null;
+    for (const name of ["recipient", "sender", "subject", "status"]) rejectPart(name).textContent = "";
+    rejectPart("message").value = "";
+  });
+  rejectSend.addEventListener("click", async () => {
+    const pending = rejectionPreview;
+    if (!isAdmin() || !pending || !rejectionDialog.open || rejectionSending || pending.actor !== profile()?.id) return;
+    rejectionPreview = null;
+    rejectionSending = true;
+    rejectSend.disabled = rejectClose.disabled = true;
+    rejectPart("status").textContent = "Sending to this applicant…";
+    try {
+      await window.CAGE_BACKEND.recruitmentRejectionEmail(pending.id, "send", pending.revision);
+      if (pending.actor === profile()?.id && isAdmin() && rejectionDialog.open) {
+        rejectionSent.add(pending.id);
+        rejectPart("status").textContent = "Rejection email sent.";
+        renderCandidates();
+      }
+    } catch (e) {
+      if (pending.actor === profile()?.id && rejectionDialog.open) rejectPart("status").textContent = e.message || "Could not confirm the email. Reopen the preview before trying again.";
+    } finally {
+      rejectionSending = false;
+      rejectSend.hidden = true;
+      rejectClose.disabled = false;
+    }
+  });
+  window.addEventListener("cage:session-ended", () => {
+    rejectionSent.clear();
+    if (rejectionDialog.open) rejectionDialog.close();
+  });
+
   function openInterview(applicationId = "") {
     const form = document.getElementById("interview-form"); form.reset();
     const eligible = hrData.applications.filter(item => !["Hired", "Rejected", "Withdrawn"].includes(item.stage));
@@ -232,6 +307,8 @@
         .then(async () => { showToast("User role and access saved."); await load(true); })
         .catch(async e => { showToast(e.message || "User access could not be updated."); await load(true); });
     }
+    const rejection = event.target.closest("[data-preview-rejection]");
+    if (rejection) { void openRejectionEmail(rejection.dataset.previewRejection); return; }
     const interview = event.target.closest("[data-interview-candidate]"); if (interview) openInterview(interview.dataset.interviewCandidate);
     const cv = event.target.closest("[data-candidate-cv]"); if (cv) window.CAGE_BACKEND.openFile(cv.dataset.candidateCv).catch(e => showToast(e.message));
     const file = event.target.closest("[data-open-hr-file]"); if (file) window.CAGE_BACKEND.openFile(file.dataset.openHrFile).catch(e => showToast(e.message));

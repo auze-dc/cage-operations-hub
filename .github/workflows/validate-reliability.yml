@@ -58,6 +58,9 @@ jobs:
           NODE_PATH="$CAGE_TEST_MODULES" node validation/message-links.cjs
           node validation/recruitment-reviews.mjs
           NODE_PATH="$CAGE_TEST_MODULES" node validation/recruitment-reviews-ui.cjs
+          NODE_PATH="$CAGE_TEST_MODULES" node validation/rejection-email-ui.cjs
+          NODE_PATH="$CAGE_TEST_MODULES" node validation/rejection-email-db.cjs
+          node validation/rejection-email-edge.cjs
 
       - name: Verify source export after ZIP dependency update
         run: |
